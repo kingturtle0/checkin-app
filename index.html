@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
+<title>일일 체크인</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --text: #1d1e21; --muted: #6b6e76; --line: #e3e1dc;
+    --accent: #2f6fde; --accent-text: #ffffff; --ok: #1f8a4c; --warn: #b7791f; --bad: #c2413a;
+    --chip: #f0efeb; --on-mark: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16171a; --card: #1f2125; --text: #ececee; --muted: #9a9da6; --line: #2e3137;
+      --accent: #5b8ff0; --accent-text: #0e1013; --ok: #4cc27f; --warn: #e0a64a; --bad: #ec6a62;
+      --chip: #2a2d32; --on-mark: #0e1013;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));
+  }
+  main { max-width: 480px; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  h1 { font-size: 20px; margin: 0; }
+  .icon-btn { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 10px; padding: 6px 10px; font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .date-row { display: flex; align-items: center; gap: 8px; }
+  .date-row input { flex: 1; }
+  input[type=date], input[type=text], input[type=password], input[type=number] {
+    width: 100%; font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px;
+  }
+  .step { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: var(--text); font-size: 18px; }
+  .status { font-size: 13px; color: var(--muted); margin-top: 8px; min-height: 1.2em; }
+  .item { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .item:first-child { border-top: 0; padding-top: 0; }
+  .item:last-child { padding-bottom: 0; }
+  .label { font-weight: 600; }
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .seg button {
+    min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip);
+    color: var(--text); font-size: 18px; font-weight: 600;
+  }
+  .seg button[aria-pressed=true][data-v="○"] { background: var(--ok); border-color: var(--ok); color: var(--on-mark); }
+  .seg button[aria-pressed=true][data-v="△"] { background: var(--warn); border-color: var(--warn); color: var(--on-mark); }
+  .seg button[aria-pressed=true][data-v="×"] { background: var(--bad); border-color: var(--bad); color: var(--on-mark); }
+  .seg button[aria-pressed=true][data-v="−"] { background: var(--muted); border-color: var(--muted); color: var(--card); }
+  .sleep { display: grid; grid-template-columns: 44px 1fr 44px; gap: 6px; align-items: center; }
+  .sleep input { text-align: center; }
+  .legend { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+  .save-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--bg) 70%, transparent);
+  }
+  .save-bar button {
+    display: block; width: 100%; max-width: 480px; margin: 0 auto; min-height: 52px; border: 0; border-radius: 14px;
+    background: var(--accent); color: var(--accent-text); font: inherit; font-size: 17px; font-weight: 700;
+  }
+  .save-bar button:disabled { opacity: .5; }
+  dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); width: min(440px, calc(100% - 32px)); padding: 18px; }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  dialog label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
+  dialog .row { display: flex; gap: 8px; margin-top: 16px; }
+  dialog .row button { flex: 1; min-height: 44px; border-radius: 10px; font: inherit; border: 1px solid var(--line); background: var(--chip); color: var(--text); }
+  dialog .row button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+  .hint { font-size: 13px; color: var(--muted); }
+  .hint a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>일일 체크인</h1>
+    <button class="icon-btn" id="openSettings" type="button">설정</button>
+  </header>
+
+  <section class="card">
+    <div class="date-row">
+      <button class="step" type="button" id="prevDay" aria-label="전날">‹</button>
+      <input type="date" id="date">
+      <button class="step" type="button" id="nextDay" aria-label="다음날">›</button>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card">
+    <p class="legend">○ 완료 · △ 최소 기준만 · × 미실행 · − 해당 없음. 다시 누르면 선택 해제(기록 안 함).</p>
+    <div id="items"></div>
+  </section>
+
+  <section class="card">
+    <div class="item" style="border:0;padding:0">
+      <span class="label">수면</span>
+      <div class="sleep">
+        <button class="step" type="button" id="sleepDown" aria-label="30분 줄이기">−</button>
+        <input type="text" id="sleep" inputmode="decimal" placeholder="전날 밤 (시간)" autocomplete="off">
+        <button class="step" type="button" id="sleepUp" aria-label="30분 늘리기">+</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <input type="text" id="memo" placeholder="메모 (중요한 것만 한 줄)" maxlength="120" autocomplete="off">
+  </section>
+</main>
+
+<div class="save-bar"><button type="button" id="save">저장</button></div>
+
+<dialog id="settings">
+  <h2 style="margin:0;font-size:18px">설정</h2>
+  <p class="hint">설정은 이 브라우저에만 있고 어디로도 전송되지 않습니다(GitHub API 호출 제외). 토큰은 기록 저장소 하나에 Contents 읽기·쓰기 권한만 준 fine-grained 토큰을 쓰세요. <a href="https://github.com/kingturtle0/checkin-app#readme" target="_blank" rel="noopener">설정 방법</a></p>
+  <label for="token">GitHub 토큰</label>
+  <input type="password" id="token" autocomplete="off" placeholder="github_pat_...">
+  <label style="display:flex;align-items:center;gap:8px;color:var(--text)"><input type="checkbox" id="remember" style="width:20px;height:20px"> 이 브라우저에 토큰 저장</label>
+  <p class="hint" style="margin:4px 0 0">끄면 페이지를 열 때마다 토큰을 입력해야 합니다. 같은 도메인의 다른 페이지가 저장된 토큰을 읽을 수 있다는 점이 걱정될 때 끄세요.</p>
+  <label for="repo">기록 저장소 (owner/repo)</label>
+  <input type="text" id="repo" autocomplete="off" placeholder="owner/repo">
+  <label for="branch">브랜치 (비우면 기본 브랜치)</label>
+  <input type="text" id="branch" autocomplete="off">
+  <div class="row">
+    <button type="button" id="closeSettings">닫기</button>
+    <button type="button" class="primary" id="saveSettings">저장</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const ITEMS = ["운동", "식단", "개발", "영어", "투자", "독서"];
+const MARKS = ["○", "△", "×", "−"];
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+// 이 시각 이전이면 '오늘'을 전날로 본다 (자정 넘어 체크인하는 경우)
+const DAY_CUTOFF_HOUR = 4;
+
+// ---------- 저장 (브라우저) ----------
+function store(key, value) {
+  try {
+    if (value === undefined) return localStorage.getItem("checkin." + key);
+    if (value === null) return localStorage.removeItem("checkin." + key);
+    localStorage.setItem("checkin." + key, value);
+  } catch (e) { return null; }
+}
+// '저장 안 함'을 고르면 토큰은 이 탭의 메모리에만 있고 페이지를 닫으면 사라진다
+let sessionToken = "";
+const config = () => ({
+  token: store("token") || sessionToken,
+  repo: store("repo") || "",
+  branch: store("branch") || "",
+});
+
+// ---------- 날짜 ----------
+const pad = n => String(n).padStart(2, "0");
+function isoOf(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function defaultDate() {
+  const d = new Date();
+  if (d.getHours() < DAY_CUTOFF_HOUR) d.setDate(d.getDate() - 1);
+  return isoOf(d);
+}
+function parseIso(iso) { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); }
+function rowLabel(iso) { const d = parseIso(iso); return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}(${WEEKDAYS[d.getDay()]})`; }
+function logPath(iso) { return `log/${iso.slice(0, 7)}.md`; }
+
+// ---------- Markdown 표 처리 ----------
+const HEADER = "| 날짜 | 운동 | 식단 | 수면 | 개발 | 영어 | 투자 | 독서 | 메모 |";
+const SEP = "|---|---|---|---|---|---|---|---|---|";
+function template(iso) {
+  return `# 일일 기록 — ${iso.slice(0, 7)}
+
+하루 한 줄. 판정: ○ 완료 / △ 최소 기준만 / × 미실행 / − 해당 없음(예정 없음, 휴식일). 수면은 전날 밤 실제 수면 시간. 기록 못 한 날은 비워두고 나중에 기억으로 채우지 않는다. 메모는 중요한 것만 한 줄.
+
+${HEADER}
+${SEP}
+`;
+}
+function splitCells(line) {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(s => s.trim());
+}
+function rowKey(line) {
+  const m = line.match(/^\|\s*(\d{2})\/(\d{2})/);
+  return m ? m[1] + m[2] : null;
+}
+function parseRow(line) {
+  const c = splitCells(line);
+  const r = { 운동: c[1], 식단: c[2], 수면: c[3], 개발: c[4], 영어: c[5], 투자: c[6], 독서: c[7], 메모: c.slice(8).join(" / ") };
+  for (const k of Object.keys(r)) r[k] = r[k] || "";
+  return r;
+}
+function formatRow(iso, e) {
+  const cell = v => (v || "").replace(/\|/g, "/").replace(/\s+/g, " ").trim();
+  const cols = [rowLabel(iso), e.운동, e.식단, e.수면, e.개발, e.영어, e.투자, e.독서, e.메모].map(cell);
+  return `| ${cols.join(" | ")} |`;
+}
+// 표 안의 해당 날짜 줄을 교체하거나 날짜순 위치에 추가. 표 밖의 내용은 건드리지 않는다.
+function upsertRow(md, iso, entry) {
+  const lines = md.replace(/\r\n/g, "\n").split("\n");
+  const h = lines.findIndex(l => /^\|\s*날짜\s*\|/.test(l));
+  if (h < 0 || !/^\|\s*-/.test(lines[h + 1] || "")) throw new Error("log 파일에서 표 머리글을 찾지 못했습니다.");
+  let end = h + 2;
+  while (end < lines.length && lines[end].trim().startsWith("|")) end++;
+  const rows = lines.slice(h + 2, end);
+  const key = iso.slice(5, 7) + iso.slice(8, 10);
+  const newLine = formatRow(iso, entry);
+  const i = rows.findIndex(l => rowKey(l) === key);
+  if (i >= 0) rows[i] = newLine;
+  else {
+    let at = rows.findIndex(l => (rowKey(l) || "9999") > key);
+    if (at < 0) at = rows.length;
+    rows.splice(at, 0, newLine);
+  }
+  return [...lines.slice(0, h + 2), ...rows, ...lines.slice(end)].join("\n");
+}
+function findRow(md, iso) {
+  const key = iso.slice(5, 7) + iso.slice(8, 10);
+  const line = md.split("\n").find(l => rowKey(l) === key);
+  return line ? parseRow(line) : null;
+}
+
+// ---------- GitHub API ----------
+const b64encode = s => { let bin = ""; new TextEncoder().encode(s).forEach(b => bin += String.fromCharCode(b)); return btoa(bin); };
+const b64decode = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
+
+async function gh(method, path, body) {
+  const { token, repo, branch } = config();
+  if (!token || !repo) throw Object.assign(new Error("설정에서 토큰과 저장소를 먼저 입력하세요."), { code: "NO_TOKEN" });
+  const url = `https://api.github.com/repos/${repo}/contents/${path}` + (method === "GET" && branch ? `?ref=${encodeURIComponent(branch)}` : "");
+  const res = await fetch(url, {
+    method, cache: "no-store",
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+               ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify({ ...body, ...(branch ? { branch } : {}) }) : undefined,
+  });
+  if (method === "GET" && res.status === 404) return null;
+  if (!res.ok) {
+    let msg = ""; try { msg = (await res.json()).message || ""; } catch (e) {}
+    const hint = res.status === 401 ? " (토큰이 틀렸거나 만료됨)" : res.status === 403 || res.status === 404 ? " (토큰 권한이나 저장소 이름 확인)" : "";
+    throw Object.assign(new Error(`GitHub ${res.status}${hint}: ${msg}`), { status: res.status });
+  }
+  return res.json();
+}
+async function readLog(iso) {
+  const f = await gh("GET", logPath(iso));
+  return f ? { text: b64decode(f.content), sha: f.sha } : { text: template(iso), sha: null };
+}
+
+// ---------- 화면 ----------
+const $ = id => document.getElementById(id);
+const state = {};
+function setStatus(msg) { $("status").textContent = msg; }
+
+function renderItems() {
+  $("items").innerHTML = "";
+  for (const name of ITEMS) {
+    const row = document.createElement("div");
+    row.className = "item";
+    row.innerHTML = `<span class="label">${name}</span><div class="seg" role="group" aria-label="${name}"></div>`;
+    const seg = row.querySelector(".seg");
+    for (const m of MARKS) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = m; b.dataset.v = m;
+      b.setAttribute("aria-pressed", String(state[name] === m));
+      b.addEventListener("click", () => { state[name] = state[name] === m ? "" : m; renderItems(); });
+      seg.appendChild(b);
+    }
+    $("items").appendChild(row);
+  }
+}
+function fillForm(entry) {
+  for (const n of ITEMS) state[n] = entry ? entry[n] : "";
+  $("sleep").value = entry ? entry.수면.replace(/h$/, "") : "";
+  $("memo").value = entry ? entry.메모 : "";
+  renderItems();
+}
+function collect() {
+  const e = {};
+  for (const n of ITEMS) e[n] = state[n] || "";
+  const s = $("sleep").value.trim();
+  e.수면 = s ? (/^\d+(\.\d+)?$/.test(s) ? s + "h" : s) : "";
+  e.메모 = $("memo").value.trim();
+  return e;
+}
+
+let loadSeq = 0;
+async function load() {
+  const iso = $("date").value;
+  const seq = ++loadSeq;
+  fillForm(null);
+  setStatus("불러오는 중…");
+  try {
+    const { text } = await readLog(iso);
+    if (seq !== loadSeq) return;
+    const row = findRow(text, iso);
+    fillForm(row);
+    setStatus(row ? `${rowLabel(iso)} 기록을 불러왔습니다. 수정 후 저장하면 덮어씁니다.` : `${rowLabel(iso)} 기록 없음.`);
+  } catch (err) {
+    if (seq !== loadSeq) return;
+    setStatus(err.message);
+    if (err.code === "NO_TOKEN") openSettings();
+  }
+}
+
+async function save() {
+  const iso = $("date").value;
+  const entry = collect();
+  $("save").disabled = true;
+  setStatus("저장 중…");
+  try {
+    for (let attempt = 0; ; attempt++) {
+      const { text, sha } = await readLog(iso);
+      const next = upsertRow(text, iso, entry);
+      if (next === text) { setStatus("바뀐 내용이 없습니다."); return; }
+      try {
+        await gh("PUT", logPath(iso), { message: `체크인: ${iso}`, content: b64encode(next), ...(sha ? { sha } : {}) });
+        setStatus(`저장했습니다 · ${rowLabel(iso)}`);
+        return;
+      } catch (err) {
+        // 다른 곳에서 같은 파일을 먼저 고친 경우: 최신본을 다시 읽어 한 번 더 시도
+        if ((err.status === 409 || err.status === 422) && attempt === 0) continue;
+        throw err;
+      }
+    }
+  } catch (err) {
+    setStatus("저장 실패 · " + err.message);
+    if (err.code === "NO_TOKEN") openSettings();
+  } finally {
+    $("save").disabled = false;
+  }
+}
+
+function shiftDate(days) {
+  const d = parseIso($("date").value); d.setDate(d.getDate() + days);
+  $("date").value = isoOf(d); load();
+}
+function stepSleep(delta) {
+  const v = parseFloat($("sleep").value);
+  const base = isNaN(v) ? 7 : v + delta;
+  $("sleep").value = String(Math.max(0, Math.min(14, base)));
+}
+function openSettings() {
+  const c = config();
+  $("token").value = c.token; $("repo").value = c.repo; $("branch").value = c.branch;
+  $("remember").checked = !!store("token") || !sessionToken;
+  if (!$("settings").open) $("settings").showModal();
+}
+
+$("date").value = defaultDate();
+$("date").addEventListener("change", load);
+$("prevDay").addEventListener("click", () => shiftDate(-1));
+$("nextDay").addEventListener("click", () => shiftDate(1));
+$("sleepDown").addEventListener("click", () => stepSleep(-0.5));
+$("sleepUp").addEventListener("click", () => stepSleep(0.5));
+$("save").addEventListener("click", save);
+$("openSettings").addEventListener("click", openSettings);
+$("closeSettings").addEventListener("click", () => $("settings").close());
+$("saveSettings").addEventListener("click", () => {
+  const token = $("token").value.trim();
+  if ($("remember").checked) { store("token", token); sessionToken = ""; }
+  else { store("token", null); sessionToken = token; }
+  store("repo", $("repo").value.trim().replace(/^https:\/\/github\.com\//, "").replace(/\/$/, ""));
+  store("branch", $("branch").value.trim());
+  $("settings").close();
+  load();
+});
+renderItems();
+load();
+</script>
+</body>
+</html>
